@@ -204,6 +204,10 @@ const Projects = () => {
     };
 
     const handleDeleteProject = async (projectId, customerName) => {
+        if (!hasPermission('delete_project')) {
+            toast.error('You do not have permission to delete projects');
+            return;
+        }
         const result = await Swal.fire({
             title: 'Delete Project?',
             html: `
@@ -830,12 +834,12 @@ const Projects = () => {
                                                     </Link>
                                                 )}
 
-                                                {/* Super Admin Delete Project (Only for incomplete projects) */}
-                                                {isSuperAdmin && project.status !== 'Completed' && project.workflowStage !== 'Completed' && (
+                                                {/* Delete Project (Permission-based, only for incomplete projects) */}
+                                                {hasPermission('delete_project') && project.status !== 'Completed' && project.workflowStage !== 'Completed' && (
                                                     <button
                                                         onClick={() => handleDeleteProject(project._id, project.customerName)}
                                                         className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white text-[10px] font-bold rounded transition-colors inline-flex items-center gap-1"
-                                                        title="Delete Project (Super Admin Only)"
+                                                        title="Delete Project"
                                                     >
                                                         <Trash2 className="w-3 h-3" />
                                                         Delete

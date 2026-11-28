@@ -14,6 +14,8 @@ const Customers = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState('');
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [canDeleteCustomer, setCanDeleteCustomer] = useState(false);
+  const [canChangePassword, setCanChangePassword] = useState(false);
   const [hasAccess, setHasAccess] = useState(true);
 
   // Modals state
@@ -31,7 +33,9 @@ const Customers = () => {
     const init = async () => {
       try {
         const profileRes = await apiClient.get('/auth/profile');
-        const roleName = profileRes.data.user?.role?.name || '';
+        const user = profileRes.data.user || {};
+        const roleName = user.role?.name || '';
+        const userPermissions = Array.isArray(user.role?.permissions) ? user.role.permissions : [];
         setCurrentUserRole(roleName);
         
         // Customers are not allowed to view the customer directory
@@ -43,6 +47,8 @@ const Customers = () => {
 
         const superAdminCheck = roleName === 'Admin' || roleName === 'Super Admin';
         setIsSuperAdmin(superAdminCheck);
+        setCanDeleteCustomer(superAdminCheck || userPermissions.includes('delete_customer'));
+        setCanChangePassword(superAdminCheck || userPermissions.includes('change_customer_password'));
 
         await fetchCustomers();
       } catch (err) {
@@ -73,8 +79,8 @@ const Customers = () => {
   };
 
   const openPasswordModal = (customer) => {
-    if (!isSuperAdmin) {
-      toast.error('Only Super Admin can change customer passwords.');
+    if (!canChangePassword) {
+      toast.error('You do not have permission to change customer passwords.');
       return;
     }
     setSelectedCustomer(customer);
@@ -84,8 +90,8 @@ const Customers = () => {
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-    if (!isSuperAdmin) {
-      toast.error('Action not permitted: Super Admin access required.');
+    if (!canChangePassword) {
+      toast.error('Action not permitted: You do not have permission to change customer passwords.');
       return;
     }
 
@@ -115,8 +121,8 @@ const Customers = () => {
 
   // Filter customers based on search term
   const handleDeleteCustomer = async (customer) => {
-    if (!isSuperAdmin) {
-      toast.error('Only Super Admin can delete customers.');
+    if (!canDeleteCustomer) {
+      toast.error('You do not have permission to delete customers.');
       return;
     }
 
@@ -224,7 +230,7 @@ const Customers = () => {
           <div>
             <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Password Control</p>
             <p className="text-xs font-semibold text-gray-800 mt-1">
-              {isSuperAdmin ? 'Super Admin Mode (Active)' : 'Super Admin Only (Restricted)'}
+              {canChangePassword ? 'Allowed (Active)' : 'Restricted (Permission Required)'}
             </p>
           </div>
         </div>
@@ -387,24 +393,26 @@ const Customers = () => {
                           <Eye className="w-4 h-4" />
                         </button>
 
-                        {/* Change Password (Super Admin Only) */}
-                        {isSuperAdmin && (
-                          <>
-                            <button 
-                              onClick={() => openPasswordModal(customer)}
-                              className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                              title="Change Password (Super Admin Only)"
-                            >
-                              <Key className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteCustomer(customer)}
-                              className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                              title="Delete Customer (Super Admin Only)"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
+                        {/* Change Password */}
+                        {canChangePassword && (
+                          <button 
+                            onClick={() => openPasswordModal(customer)}
+                            className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="Change Customer Password"
+                          >
+                            <Key className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        {/* Delete Customer */}
+                        {canDeleteCustomer && (
+                          <button 
+                            onClick={() => handleDeleteCustomer(customer)}
+                            className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete Customer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         )}
                       </div>
                     </td>
@@ -498,8 +506,8 @@ const Customers = () => {
                 </div>
               </div>
 
-              {/* Password Action (Super Admin Only) */}
-              {isSuperAdmin && (
+              {/* Password Action */}
+              {canChangePassword && (
                 <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
                   <span className="text-xs text-gray-500">Need to reset customer's credentials?</span>
                   <button 
@@ -527,8 +535,8 @@ const Customers = () => {
         </div>
       )}
 
-      {/* Change Password Modal (Super Admin Only) */}
-      {isPasswordModalOpen && selectedCustomer && isSuperAdmin && (
+      {/* Change Password Modal */}
+      {isPasswordModalOpen && selectedCustomer && canChangePassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white rounded-xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-amber-500 text-white">
