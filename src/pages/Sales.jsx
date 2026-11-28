@@ -8,6 +8,7 @@ import {
   ExternalLink, Mail, MapPin, Globe, Shield, ZoomIn, ZoomOut, Download, Edit3, Copy
 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import Swal from 'sweetalert2';
 import apiClient from '../api/axiosConfig';
 import { getFileUrl, getApiBaseUrl } from '../utils/fileUrl';
 
@@ -441,8 +442,41 @@ const Sales = () => {
     if (!currentUser) return false;
     const roleName = currentUser.role?.name;
     const permissions = currentUser.role?.permissions || [];
-    return roleName === 'Admin' || permissions.includes('manage_quotations');
+    return roleName === 'Admin' || roleName === 'Super Admin' || permissions.includes('manage_quotations');
   }, [currentUser]);
+
+  // Check if current user has permission to delete quotations
+  const canDeleteQuotation = useMemo(() => {
+    if (!currentUser) return false;
+    const roleName = currentUser.role?.name;
+    const permissions = currentUser.role?.permissions || [];
+    return roleName === 'Admin' || roleName === 'Super Admin' || permissions.includes('delete_quotation') || permissions.includes('manage_quotations');
+  }, [currentUser]);
+
+  const handleDeleteQuotation = async (quotationId, quotationNumber) => {
+    const result = await Swal.fire({
+      title: 'Delete Quotation?',
+      text: `Are you sure you want to delete quotation "${quotationNumber}"? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete',
+      cancelButtonText: 'Cancel'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await apiClient.delete(`/sales/quotations/${quotationId}`);
+        toast.success('Quotation deleted successfully');
+        setQuotations(prev => prev.filter(q => q._id !== quotationId));
+        fetchData();
+      } catch (error) {
+        console.error('Error deleting quotation:', error);
+        toast.error(error.response?.data?.message || 'Failed to delete quotation');
+      }
+    }
+  };
 
   // Unique Lead Statuses
   const uniqueLeadStatuses = useMemo(() => {
@@ -811,6 +845,17 @@ const Sales = () => {
                               <X className="w-3.5 h-3.5 stroke-[2.5]" />
                             </button>
                           </>
+                        )}
+
+                        {/* Delete Quotation Button */}
+                        {(canDeleteQuotation || q.createdBy?._id === currentUser?._id || q.createdBy === currentUser?._id) && (
+                          <button
+                            onClick={() => handleDeleteQuotation(q._id, q.quotationNumber)}
+                            title="Delete Quotation"
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-rose-200"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
 
                       </div>
